@@ -29,7 +29,7 @@ impl Canvas {
         let mut contents = format!("P6\n{} {}\n255\n", self.width, self.height).into_bytes();
         contents.extend(self.pixels.iter().flatten());
 
-        std::fs::write(format!("{name}.ppm"), contents)
+        std::fs::write(format!("output/{name}.ppm"), contents)
     }
 }
 

@@ -5,6 +5,8 @@ pub enum Status {
     Alive,
     Dead,
 }
+
+#[derive(Debug)]
 pub struct Grid {
     width: u32,
     height: u32,
@@ -12,7 +14,7 @@ pub struct Grid {
 }
 
 impl Grid {
-    pub fn new_grid(width: u32, height: u32) -> Self {
+    pub fn new(width: u32, height: u32) -> Self {
         Self {
             width: width,
             height: height,
@@ -35,8 +37,72 @@ impl Grid {
         self.cells[index] = state;
     }
 
+    pub fn new_canvas(&self, cell_size: u32) -> Canvas {
+        Canvas::new(self.width * cell_size, self.height * cell_size)
+    }
+
+    pub fn draw(&self, canvas: &mut Canvas, cell_size: u32) {
+        for y in 0..self.height {
+            for x in 0..self.width {
+                if self.get_status(x, y) == Some(Status::Alive) {
+                    canvas.fill_rect(
+                        x * cell_size,
+                        y * cell_size,
+                        cell_size,
+                        cell_size,
+                        [255, 255, 255],
+                    );
+                }
+            }
+        }
+    }
+
     fn index(&self, x: u32, y: u32) -> usize {
         y as usize * self.width as usize + x as usize
+    }
+}
+
+// Game rules
+impl Grid {
+    pub fn alive_neighbors(&self, x: u32, y: u32) -> u32 {
+        let mut alive_count: u32 = 0;
+
+        for neighbor_y in [y.wrapping_sub(1), y, y + 1] {
+            for neighbor_x in [x.wrapping_sub(1), x, x + 1] {
+                if (neighbor_x, neighbor_y) == (x, y) {
+                    continue;
+                }
+
+                if self.get_status(neighbor_x, neighbor_y) == Some(Status::Alive) {
+                    alive_count += 1;
+                }
+            }
+        }
+
+        alive_count
+    }
+
+    pub fn next_status(&self, x: u32, y: u32) -> Status {
+        let alive_neighbors = self.alive_neighbors(x, y);
+
+        match (self.get_status(x, y), alive_neighbors) {
+            (Some(Status::Alive), 2 | 3) => Status::Alive,
+            (Some(Status::Dead), 3) => Status::Alive,
+            _ => Status::Dead,
+        }
+    }
+
+    pub fn step(&mut self) {
+        let mut new_cells: Vec<Status> =
+            Vec::with_capacity(self.width as usize * self.height as usize);
+
+        for y in 0..self.height {
+            for x in 0..self.width {
+                new_cells.push(self.next_status(x, y));
+            }
+        }
+
+        self.cells = new_cells;
     }
 }
 
@@ -45,8 +111,8 @@ mod tests {
     use super::*;
 
     #[test]
-    fn new_grid_grid_is_all_dead() {
-        let grid = Grid::new_grid(2, 1);
+    fn new_grid_is_all_dead() {
+        let grid = Grid::new(2, 1);
 
         assert_eq!(grid.get_status(0, 0), Some(Status::Dead));
         assert_eq!(grid.get_status(1, 0), Some(Status::Dead));
@@ -54,7 +120,7 @@ mod tests {
 
     #[test]
     fn get_status_off_grid_is_none() {
-        let grid = Grid::new_grid(1, 1);
+        let grid = Grid::new(1, 1);
 
         assert_eq!(grid.get_status(1, 0), None);
         assert_eq!(grid.get_status(0, 1), None);
@@ -62,7 +128,7 @@ mod tests {
 
     #[test]
     fn set_status_gives_a_cell_a_status() {
-        let mut grid = Grid::new_grid(4, 2);
+        let mut grid = Grid::new(4, 2);
         grid.set_status(3, 1, Status::Alive);
 
         assert_eq!(grid.get_status(3, 1), Some(Status::Alive));
@@ -72,7 +138,7 @@ mod tests {
 
     #[test]
     fn set_status_off_the_grid_does_nothing() {
-        let mut grid = Grid::new_grid(1, 1);
+        let mut grid = Grid::new(1, 1);
         grid.set_status(1, 1, Status::Alive);
 
         assert_eq!(grid.get_status(0, 0), Some(Status::Dead));
