@@ -3,6 +3,15 @@
 /// an RGB triple: red, green, blue (0-255 each)
 pub type Color = [u8; 3];
 
+// convert RGB to 0RGB
+fn pack(color: Color) -> u32 {
+    let red = (color[0] as u32) << 16;
+    let blue = (color[1] as u32) << 8;
+    let green = color[2] as u32;
+
+    red | blue | green
+}
+
 /// (0,0) is the top-left corner.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Canvas {
@@ -29,7 +38,11 @@ impl Canvas {
         let mut contents = format!("P6\n{} {}\n255\n", self.width, self.height).into_bytes();
         contents.extend(self.pixels.iter().flatten());
 
-        std::fs::write(format!("output/{name}.ppm"), contents)
+        std::fs::write(format!("{name}.ppm"), contents)
+    }
+
+    pub fn to_buffer(&self) -> Vec<u32> {
+        self.pixels.iter().map(|color| pack(*color)).collect()
     }
 }
 
@@ -251,5 +264,15 @@ mod tests {
         canvas.fill_rect(1, 1, 1, 0, [255, 0, 0]);
 
         assert_eq!(canvas, Canvas::new(4, 2));
+    }
+
+    // to_buffer()
+    #[test]
+    fn to_buffer_packs_each_pixel() {
+        let mut canvas = Canvas::new(2, 1);
+        canvas.set_pixel(0, 0, [255, 128, 0]);
+        canvas.set_pixel(1, 0, [255, 255, 255]);
+
+        assert_eq!(canvas.to_buffer(), vec![16744448, 16777215])
     }
 }
