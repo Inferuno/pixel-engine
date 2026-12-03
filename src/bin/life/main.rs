@@ -15,6 +15,7 @@ fn main() {
     for (x, y) in glider {
         grid.set_status(x, y, Status::Alive);
     }
+
     grid.step();
     println!("{:?}", grid)
 }
